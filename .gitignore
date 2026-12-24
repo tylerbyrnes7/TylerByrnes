@@ -1,0 +1,111 @@
+# ==========================================
+# Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.pytype/
+.pyre/
+
+# ==========================================
+# Virtual environments
+# ==========================================
+.venv/
+venv/
+env/
+
+# ==========================================
+# Secrets and environment configuration
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# ==========================================
+# Runtime data and local databases
+# ==========================================
+data/
+logs/
+backups/
+workspace/uploads/
+workspace/generated/
+workspace/temporary/
+workspace/exports/
+
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# ==========================================
+# Model weights and caches
+# ==========================================
+models/**/local/
+models/ollama/
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.bin
+
+# Hugging Face and other model caches
+.cache/
+huggingface_cache/
+transformers_cache/
+
+# ==========================================
+# Local AI runtime binaries
+# ==========================================
+ollama/
+
+# ==========================================
+# Frontend
+# ==========================================
+node_modules/
+.next/
+dist/
+build/
+
+# ==========================================
+# Python packaging
+# ==========================================
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# ==========================================
+# IDE and OS
+# ==========================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Temporary and backup files
+# ==========================================
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Logs
+# ==========================================
+*.log

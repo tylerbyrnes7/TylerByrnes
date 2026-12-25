@@ -32,6 +32,9 @@ quality = [
     "ruff>=0.14,<1",
     "mypy>=2,<3",
 ]
+dev = [
+    "types-psutil>=7.2.2.20261223",
+]
 
 [tool.uv]
 package = false

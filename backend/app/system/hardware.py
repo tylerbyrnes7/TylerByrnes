@@ -117,6 +117,8 @@ def _nvidia_gpus() -> list[GPUInfo]:
         columns = [part.strip() for part in line.split(",")]
         if len(columns) < 4:
             continue
+        total_memory: int | None
+        free_memory: int | None
         try:
             total_memory = int(columns[1])
             free_memory = int(columns[2])

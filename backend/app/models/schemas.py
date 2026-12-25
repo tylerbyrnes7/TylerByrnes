@@ -47,6 +47,11 @@ ExecutionMethod = Literal[
 ]
 
 
+def default_execution_methods() -> list[ExecutionMethod]:
+    """Return the default supported execution methods."""
+    return ["cpu", "gpu", "hybrid"]
+
+
 class ModelMetadata(BaseModel):
     """Describes a locally available or catalogue-listed AI model."""
 
@@ -71,7 +76,7 @@ class ModelMetadata(BaseModel):
 
     supported_tasks: list[ModelTask] = Field(min_length=1)
     supported_execution_methods: list[ExecutionMethod] = Field(
-        default_factory=lambda: ["cpu", "gpu", "hybrid"]
+        default_factory=default_execution_methods
     )
 
     source: str | None = None

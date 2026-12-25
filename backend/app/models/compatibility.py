@@ -1,5 +1,7 @@
 """Conservative local language-model compatibility estimation."""
 
+from typing import Literal
+
 from backend.app.models.schemas import (
     ExecutionMemoryEstimate,
     ExecutionMethod,
@@ -12,26 +14,56 @@ from backend.app.system.hardware import HardwareReport
 MB = 1024**2
 
 
+type CompatibilityStatus = Literal[
+    "recommended",
+    "compatible",
+    "limited",
+    "incompatible",
+    "unknown",
+]
+
+
+def _required_execution_estimate(
+    estimate: ModelResourceEstimate,
+    method: ExecutionMethod,
+) -> ExecutionMemoryEstimate:
+    """Return an execution estimate or report missing estimator output."""
+
+    if method == "cpu":
+        result = estimate.cpu_execution
+    elif method == "gpu":
+        result = estimate.gpu_execution
+    else:
+        result = estimate.hybrid_execution
+
+    if result is None:
+        raise ValueError(f"The resource estimate is missing {method} execution data.")
+
+    return result
+
+
 def _kv_cache_bytes(
     model: ModelMetadata,
     batch_size: int = 1,
 ) -> int | None:
     """Estimate KV-cache memory for the configured batch size."""
 
-    values = (
-        model.layer_count,
-        model.kv_head_count,
-        model.head_dimension,
-    )
+    layer_count = model.layer_count
+    kv_head_count = model.kv_head_count
+    head_dimension = model.head_dimension
 
-    if any(value is None for value in values):
+    if (
+        layer_count is None
+        or kv_head_count is None
+        or head_dimension is None
+    ):
         return None
 
     return (
         2
-        * model.layer_count
-        * model.kv_head_count
-        * model.head_dimension
+        * layer_count
+        * kv_head_count
+        * head_dimension
         * model.context_length
         * batch_size
         * model.kv_cache_bytes_per_element
@@ -224,15 +256,12 @@ def assess_model_compatibility(
             ],
         )
 
-    best_gpu = max(
-        (
-            gpu
-            for gpu in hardware.gpus
-            if gpu.free_memory_mb is not None
-        ),
-        key=lambda gpu: gpu.free_memory_mb,
-        default=None,
-    )
+    known_gpu_memory = [
+        memory
+        for gpu in hardware.gpus
+        if (memory := gpu.free_memory_mb) is not None
+    ]
+    best_gpu_memory = max(known_gpu_memory, default=None)
 
     available_ram = max(
         0,
@@ -240,8 +269,8 @@ def assess_model_compatibility(
     )
 
     available_vram = (
-        max(0, best_gpu.free_memory_mb - vram_reserve_mb)
-        if best_gpu is not None
+        max(0, best_gpu_memory - vram_reserve_mb)
+        if best_gpu_memory is not None
         else None
     )
 
@@ -250,9 +279,10 @@ def assess_model_compatibility(
 
     ram_sufficient: bool
     vram_sufficient: bool | None = None
+    status: CompatibilityStatus
 
     if execution_method == "cpu":
-        required = estimate.cpu_execution
+        required = _required_execution_estimate(estimate, "cpu")
         ram_sufficient = (
             available_ram >= required.estimated_ram_mb
         )
@@ -269,13 +299,13 @@ def assess_model_compatibility(
             )
 
     elif execution_method == "gpu":
-        required = estimate.gpu_execution
+        required = _required_execution_estimate(estimate, "gpu")
 
         ram_sufficient = (
             available_ram >= required.estimated_ram_mb
         )
 
-        if best_gpu is None:
+        if best_gpu_memory is None:
             if not ram_sufficient:
                 status = "incompatible"
                 reasons.append(
@@ -287,6 +317,7 @@ def assess_model_compatibility(
                     "GPU memory could not be measured."
                 )
         else:
+            assert available_vram is not None
             vram_sufficient = (
                 available_vram >= required.estimated_vram_mb
             )
@@ -325,7 +356,7 @@ def assess_model_compatibility(
                 ],
             )
 
-        if best_gpu is None:
+        if best_gpu_memory is None:
             minimum_ram_estimate = estimate_model_resources(
                 model,
                 gpu_offload_layers=total_layers - 1,
@@ -333,10 +364,11 @@ def assess_model_compatibility(
                 gpu_runtime_overhead_mb=gpu_runtime_overhead_mb,
             )
 
-            if (
-                available_ram
-                < minimum_ram_estimate.hybrid_execution.estimated_ram_mb
-            ):
+            minimum_ram_required = _required_execution_estimate(
+                minimum_ram_estimate,
+                "hybrid",
+            )
+            if available_ram < minimum_ram_required.estimated_ram_mb:
                 return ModelCompatibilityResult(
                     model_id=model.model_id,
                     status="incompatible",
@@ -368,6 +400,8 @@ def assess_model_compatibility(
                 ],
             )
 
+        assert available_vram is not None
+
         # RAM requirements decrease as more layers move to the GPU.
         # VRAM requirements increase as more layers move to the GPU.
         #
@@ -390,7 +424,7 @@ def assess_model_compatibility(
             )
 
             candidates[gpu_layers] = candidate
-            required = candidate.hybrid_execution
+            required = _required_execution_estimate(candidate, "hybrid")
 
             ram_fits = (
                 available_ram >= required.estimated_ram_mb
@@ -445,14 +479,21 @@ def assess_model_compatibility(
             minimum_gpu_estimate = candidates[1]
             maximum_gpu_estimate = candidates[total_layers - 1]
 
+            maximum_required = _required_execution_estimate(
+                maximum_gpu_estimate,
+                "hybrid",
+            )
+            minimum_required = _required_execution_estimate(
+                minimum_gpu_estimate,
+                "hybrid",
+            )
+
             ram_sufficient = (
-                available_ram
-                >= maximum_gpu_estimate.hybrid_execution.estimated_ram_mb
+                available_ram >= maximum_required.estimated_ram_mb
             )
 
             vram_sufficient = (
-                available_vram
-                >= minimum_gpu_estimate.hybrid_execution.estimated_vram_mb
+                available_vram >= minimum_required.estimated_vram_mb
             )
 
             endpoint_estimates = [
@@ -465,12 +506,18 @@ def assess_model_compatibility(
                 key=lambda candidate: (
                     max(
                         0,
-                        candidate.hybrid_execution.estimated_ram_mb
+                        _required_execution_estimate(
+                            candidate,
+                            "hybrid",
+                        ).estimated_ram_mb
                         - available_ram,
                     )
                     + max(
                         0,
-                        candidate.hybrid_execution.estimated_vram_mb
+                        _required_execution_estimate(
+                            candidate,
+                            "hybrid",
+                        ).estimated_vram_mb
                         - available_vram,
                     )
                 ),

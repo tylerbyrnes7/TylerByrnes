@@ -7,7 +7,7 @@ from backend.app.models.compatibility import (
     assess_model_compatibility,
     estimate_model_resources,
 )
-from backend.app.models.schemas import ModelMetadata
+from backend.app.models.schemas import ModelMetadata, ModelResourceEstimate
 from backend.app.system.hardware import GPUInfo, HardwareReport
 
 
@@ -29,7 +29,7 @@ def _model(**overrides: object) -> ModelMetadata:
         "supported_execution_methods": ["cpu", "gpu", "hybrid"],
     }
     values.update(overrides)
-    return ModelMetadata(**values)
+    return ModelMetadata.model_validate(values)
 
 
 def _hardware(
@@ -370,10 +370,20 @@ def test_hybrid_allocation_search_is_efficient_for_large_models(
     original_estimator = compatibility_module.estimate_model_resources
     calls = 0
 
-    def counted_estimator(*args: object, **kwargs: object):
+    def counted_estimator(
+        model: ModelMetadata,
+        gpu_offload_layers: int | None = None,
+        batch_size: int = 1,
+        gpu_runtime_overhead_mb: int = 0,
+    ) -> ModelResourceEstimate:
         nonlocal calls
         calls += 1
-        return original_estimator(*args, **kwargs)
+        return original_estimator(
+            model,
+            gpu_offload_layers,
+            batch_size,
+            gpu_runtime_overhead_mb,
+        )
 
     monkeypatch.setattr(
         compatibility_module,

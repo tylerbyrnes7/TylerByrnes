@@ -18,14 +18,14 @@ class Runtime(Protocol):
         """Return the capabilities supported by this runtime."""
         ...
 
+    async def health(self) -> dict[str, Any]:
+        """Return runtime availability and version information."""
+        ...
+
 
 @runtime_checkable
 class ChatRuntime(Runtime, Protocol):
     """Interface required by runtimes that support text chat."""
-
-    async def health(self) -> dict[str, Any]:
-        """Return runtime availability and version information."""
-        ...
 
     async def chat(
         self,

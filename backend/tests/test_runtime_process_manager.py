@@ -67,10 +67,11 @@ async def test_start_launches_process_and_waits_for_api(
         "detect_executable",
         lambda _: executable,
     )
+    subprocess_mock = AsyncMock(return_value=process)
     monkeypatch.setattr(
         manager_module.asyncio,
         "create_subprocess_exec",
-        AsyncMock(return_value=process),
+        subprocess_mock,
     )
 
     availability = AsyncMock(side_effect=[False, True])
@@ -83,7 +84,7 @@ async def test_start_launches_process_and_waits_for_api(
     assert result["managed_by_application"] is True
     assert result["process_id"] == 1234
 
-    process_call = manager_module.asyncio.create_subprocess_exec.call_args
+    process_call = subprocess_mock.call_args
     assert process_call.args == (str(executable), "serve")
     assert process_call.kwargs["env"]["OLLAMA_MODELS"] == str(
         manager.models_path.resolve()

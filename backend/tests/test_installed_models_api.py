@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.config.settings import Settings
 from backend.app.main import create_app
+from backend.app.runtimes.base import Runtime
 from backend.app.runtimes.errors import (
     RuntimeExecutionError,
     RuntimeUnavailableError,
@@ -49,6 +50,9 @@ class FakeModelRuntime:
     @property
     def capabilities(self) -> frozenset[str]:
         return frozenset({"model_management", "local_inference"})
+
+    async def health(self) -> dict[str, Any]:
+        return {"available": True, "version": "test"}
 
     async def list_models(self) -> list[dict[str, Any]]:
         if self.error is not None:
@@ -106,7 +110,7 @@ class FakeChatRuntime:
         return {"model": model, "response": message, "done": True}
 
 
-def create_test_app(*runtimes: object):
+def create_test_app(*runtimes: Runtime):
     """Create an application with the supplied test runtimes."""
 
     app = create_app(Settings())

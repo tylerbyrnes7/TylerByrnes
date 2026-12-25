@@ -47,6 +47,9 @@ class FakeModelManagementRuntime:
     def capabilities(self) -> frozenset[str]:
         return frozenset({"model_management"})
 
+    async def health(self) -> dict[str, object]:
+        return {"available": True}
+
     async def list_models(self) -> list[dict[str, object]]:
         return []
 

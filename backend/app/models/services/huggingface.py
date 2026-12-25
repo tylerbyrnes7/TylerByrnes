@@ -123,7 +123,7 @@ def get_huggingface_model_details(repo_id: str) -> dict[str, Any]:
     known_weight_sizes = True
     config_size_bytes: int | None = None
 
-    for file in info.siblings:
+    for file in info.siblings or []:
         filename = file.rfilename
         size = _file_size_bytes(file)
 

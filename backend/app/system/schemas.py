@@ -4,6 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+type ResourceAssessmentStatus = Literal[
+    "likely_fit",
+    "system_memory_constraint",
+    "gpu_memory_constraint",
+    "insufficient_resources",
+    "gpu_memory_unknown",
+]
+
 
 class ResourceAssessmentRequest(BaseModel):
     """Caller-provided model requirements, ideally sourced from model metadata."""
@@ -19,13 +27,7 @@ class ResourceAssessmentResponse(BaseModel):
     """An estimate, not a guarantee that a model will execute successfully."""
 
     model_id: str
-    status: Literal[
-        "likely_fit",
-        "system_memory_constraint",
-        "gpu_memory_constraint",
-        "insufficient_resources",
-        "gpu_memory_unknown",
-    ]
+    status: ResourceAssessmentStatus
     ram_available_for_model_mb: int
     ram_requirement_mb: int
     ram_sufficient: bool

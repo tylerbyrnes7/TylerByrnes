@@ -57,15 +57,18 @@ class RuntimeProcessManager:
 
         available = await self._is_api_available()
 
-        if self._process is not None and self._process.returncode is not None:
+        process = self._process
+
+        if process is not None and process.returncode is not None:
             self._process = None
+            process = None
 
         return {
             "available": available,
             "managed_by_application": self.managed_by_application,
             "process_id": (
-                self._process.pid
-                if self.managed_by_application
+                process.pid
+                if process is not None and process.returncode is None
                 else None
             ),
         }

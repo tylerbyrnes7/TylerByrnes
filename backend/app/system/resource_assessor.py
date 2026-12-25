@@ -4,6 +4,7 @@ from backend.app.system.hardware import HardwareReport
 from backend.app.system.schemas import (
     ResourceAssessmentRequest,
     ResourceAssessmentResponse,
+    ResourceAssessmentStatus,
 )
 
 
@@ -42,6 +43,8 @@ def assess_resources(
             gpu_name = best_gpu.name
             gpu_available = max(0, (best_gpu.free_memory_mb or 0) - request.vram_reserve_mb)
             gpu_sufficient = gpu_available >= request.required_vram_mb
+
+    status: ResourceAssessmentStatus
 
     if not ram_sufficient and gpu_sufficient is False:
         status = "insufficient_resources"
